@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Boys in Paris</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --blue: #1B3F7A;
+  --blue-mid: #2557A7;
+  --blue-light: #F0F4FF;
+  --blue-border: #C8D4F0;
+  --blue-text: #4A6099;
+  --green: #2D6A4F;
+  --green-light: #E8F5EE;
+  --green-border: #A8D8BE;
+  --green-text: #1A5C35;
+  --amber: #C8872A;
+  --amber-light: #FDF0DC;
+  --red: #C0404A;
+  --red-light: #FEEEEE;
+  --red-border: #F5BABA;
+  --red-text: #A32D2D;
+  --purple: #5B3A8A;
+  --purple-light: #EDE8F8;
+  --purple-border: #C4B8E8;
+  --purple-text: #3D1F6E;
+  --navy: #1A2540;
+  --muted: #6B7A99;
+  --faint: #A0AECB;
+  --border: #D4DEF5;
+  --bg: #F0F4FF;
+  --white: #FFFFFF;
+  --tab-h: 64px;
+  --header-h: 54px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--navy);
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* HEADER */
+.header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--header-h);
+  background: var(--blue);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  padding-top: env(safe-area-inset-top);
+}
+.header-logo {
+  font-size: 20px;
+  font-weight: 700;
+  font-style: italic;
+  color: white;
+  letter-spacing: -0.03em;
+}
+.header-weather {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.hw-day {
+  font-size: 11px;
+  color: rgba(255,255,255,0.55);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.hw-day strong { color: white; font-weight: 700; }
+.hw-sep { color: rgba(255,255,255,0.2); font-size: 12px; }
+
+/* SCREENS */
+.screen {
+  position: fixed;
+  top: var(--header-h);
+  left: 0; right: 0;
+  bottom: var(--tab-h);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: none;
+  background: var(--bg);
+}
+.screen.active { display: block; }
+
+/* BOTTOM TAB BAR */
+.tabbar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: var(--tab-h);
+  background: white;
+  border-top: 0.5px solid var(--border);
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 300;
+}
+.tab-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 8px 4px;
+  transition: all 0.15s;
+  font-family: 'DM Sans', sans-serif;
+}
+.tab-btn .tab-icon { font-size: 20px; line-height: 1; }
+.tab-btn .tab-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--faint);
+  letter-spacing: 0.02em;
+}
+.tab-btn.active .tab-label { color: var(--blue); }
+.tab-btn.active .tab-icon { transform: translateY(-1px); }
+
+/* PLANNING SCREEN */
+.day-selector {
+  display: flex;
+  background: var(--blue);
+  padding: 0 16px 12px;
+}
+.day-pill {
+  flex: 1;
+  padding: 8px 6px;
+  text-align: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.day-pill .dp-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: rgba(255,255,255,0.5); font-weight: 600; }
+.day-pill .dp-day { font-size: 15px; font-weight: 700; color: rgba(255,255,255,0.6); letter-spacing: -0.02em; margin-top: 1px; }
+.day-pill.active { background: rgba(255,255,255,0.15); }
+.day-pill.active .dp-label { color: rgba(255,255,255,0.8); }
+.day-pill.active .dp-day { color: white; }
+
+.day-panel { display: none; padding: 12px 14px 20px; }
+.day-panel.active { display: block; }
+
+.day-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--blue);
+  margin-bottom: 12px;
+}
+
+/* CLUSTER */
+.cluster { margin-bottom: 8px; border-radius: 12px; overflow: hidden; border: 0.5px solid var(--border); }
+.cluster-header {
+  background: white;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+.c-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.c-name { font-size: 13px; font-weight: 700; color: var(--navy); flex: 1; letter-spacing: -0.01em; }
+.c-time { font-size: 10px; color: var(--faint); font-weight: 600; }
+.c-chevron { font-size: 12px; color: var(--faint); transition: transform 0.2s; }
+.cluster.open .c-chevron { transform: rotate(180deg); }
+.cluster-body { display: none; background: #F8FAFF; border-top: 0.5px solid var(--border); }
+.cluster.open .cluster-body { display: block; }
+
+.opts-label {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.07em;
+  color: var(--faint);
+  padding: 10px 14px 4px;
+}
+
+/* LOC ITEM */
+.loc-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  border-bottom: 0.5px solid var(--border);
+  background: white;
+  cursor: pointer;
+  transition: background 0.1s;
+  -webkit-user-select: none;
+}
+.loc-item:last-child { border-bottom: none; }
+.loc-item:active { background: var(--blue-light); }
+.loc-icon {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+.loc-body { flex: 1; min-width: 0; }
+.loc-name { font-size: 14px; font-weight: 700; color: var(--navy); letter-spacing: -0.01em; }
+.loc-desc { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.loc-addr { font-size: 11px; color: var(--faint); margin-top: 3px; font-weight: 500; }
+.loc-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.badge {
+  font-size: 10px; font-weight: 700;
+  padding: 2px 8px; border-radius: 5px;
+  border: 1px solid; letter-spacing: 0.01em;
+}
+.b-must { background: var(--green-light); color: var(--green-text); border-color: var(--green-border); }
+.b-res { background: var(--amber-light); color: #7A4F0A; border-color: #E8C080; }
+.b-tip { background: var(--purple-light); color: var(--purple-text); border-color: var(--purple-border); }
+.b-warn { background: var(--red-light); color: var(--red-text); border-color: var(--red-border); }
+.b-alt { background: var(--blue-light); color: var(--blue); border-color: var(--blue-border); }
+.b-opt { background: #F5F5F5; color: #5A5A5A; border-color: #D8D8D8; }
+.loc-arrow { font-size: 16px; color: var(--blue-border); margin-top: 9px; flex-shrink: 0; }
+
+/* MAP SCREEN */
+#map {
+  width: 100%; height: 100%;
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+}
+.map-legend {
+  position: absolute;
+  bottom: 16px; left: 14px;
+  z-index: 400;
+  background: white;
+  border: 0.5px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+}
+.legend-item { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: var(--navy); padding: 2px 0; }
+.legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+/* WEATHER SCREEN */
+.weather-screen { padding: 16px 14px 20px; }
+.ww-card {
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+.ww-sky {
+  background: linear-gradient(160deg, #3A7BD5 0%, #6AABEE 55%, #A8D4F5 100%);
+  padding: 20px 18px 16px;
+}
+.ww-city { font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.8); text-transform: uppercase; letter-spacing: 0.1em; }
+.ww-temp-row { display: flex; align-items: flex-end; gap: 10px; margin: 6px 0 4px; }
+.ww-temp { font-size: 52px; font-weight: 300; color: white; line-height: 1; letter-spacing: -0.04em; }
+.ww-icon { font-size: 32px; padding-bottom: 6px; }
+.ww-cond { font-size: 14px; color: rgba(255,255,255,0.8); }
+.ww-body { background: rgba(255,255,255,0.97); padding: 12px 18px; }
+.ww-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid #EEF2FA; }
+.ww-row:last-of-type { border-bottom: none; }
+.ww-d { font-size: 13px; color: var(--muted); width: 28px; font-weight: 600; }
+.ww-ico { font-size: 16px; }
+.ww-bar-wrap { flex: 1; height: 4px; background: #EEF0F8; border-radius: 2px; overflow: hidden; }
+.ww-bar { height: 100%; border-radius: 2px; }
+.ww-t { font-size: 13px; font-weight: 700; color: var(--navy); min-width: 30px; text-align: right; }
+.ww-note { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.6; }
+
+.tips-card {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 0.5px solid var(--border);
+}
+.tips-head {
+  background: var(--blue-light);
+  padding: 12px 16px;
+  border-bottom: 0.5px solid var(--blue-border);
+}
+.tips-title { font-size: 11px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: 0.1em; }
+.tip-item { display: flex; gap: 12px; padding: 12px 16px; border-bottom: 0.5px solid #EEF2FA; align-items: flex-start; }
+.tip-item:last-child { border-bottom: none; }
+.tip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex-shrink: 0; margin-top: 5px; }
+.tip-body { flex: 1; }
+.tip-body strong { display: block; font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.tip-body span { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* INFO SCREEN */
+.info-screen { padding: 16px 14px 20px; }
+.info-section { margin-bottom: 14px; }
+.info-section-title {
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--blue); margin-bottom: 8px;
+}
+.info-card {
+  background: white;
+  border-radius: 12px;
+  border: 0.5px solid var(--border);
+  overflow: hidden;
+}
+.info-item { display: flex; gap: 12px; padding: 13px 14px; border-bottom: 0.5px solid #EEF2FA; align-items: flex-start; }
+.info-item:last-child { border-bottom: none; }
+.info-item-icon { font-size: 20px; flex-shrink: 0; }
+.info-item-body {}
+.info-item-name { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.info-item-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.res-card {
+  background: white;
+  border-radius: 12px;
+  border: 0.5px solid var(--border);
+  overflow: hidden;
+}
+.res-item { display: flex; gap: 12px; padding: 13px 14px; border-bottom: 0.5px solid #EEF2FA; align-items: flex-start; }
+.res-item:last-child { border-bottom: none; }
+.res-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: var(--green-light); color: var(--green-text);
+  font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 1px;
+}
+.res-body {}
+.res-name { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.res-detail { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* MODAL */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(10,20,50,0.5);
+  z-index: 500;
+  align-items: flex-end;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: white;
+  border-radius: 20px 20px 0 0;
+  padding: 20px 20px 32px;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+}
+.modal-handle {
+  width: 36px; height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: 0 auto 16px;
+}
+.modal-icon { font-size: 28px; margin-bottom: 8px; }
+.modal-name { font-size: 22px; font-weight: 700; color: var(--navy); letter-spacing: -0.03em; margin-bottom: 3px; }
+.modal-type { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); margin-bottom: 12px; }
+.modal-badges { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+.modal-desc { font-size: 15px; color: var(--muted); line-height: 1.65; margin-bottom: 12px; }
+.modal-addr {
+  font-size: 12px; font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border: 0.5px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+}
+.modal-tips { margin-bottom: 16px; }
+.modal-tip { display: flex; gap: 8px; font-size: 14px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+.modal-tip:before { content: "→"; color: var(--blue); font-weight: 700; flex-shrink: 0; }
+.maps-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  padding: 14px;
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: 'DM Sans', sans-serif;
+  letter-spacing: -0.01em;
+}
+.maps-btn:active { opacity: 0.85; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-logo">Boys in Paris</div>
+  <div class="header-weather">
+    <div class="hw-day"><span>Vr</span>&nbsp;<strong>36°</strong></div>
+    <div class="hw-sep">|</div>
+    <div class="hw-day"><span>Za</span>&nbsp;<strong>36°</strong></div>
+    <div class="hw-sep">|</div>
+    <div class="hw-day"><span>Zo</span>&nbsp;<strong>29°</strong></div>
+  </div>
+</div>
+
+<!-- PLANNING SCREEN -->
+<div class="screen active" id="screen-planning">
+  <div class="day-selector">
+    <div class="day-pill active" onclick="showDay(0,this)">
+      <div class="dp-label">Vrijdag</div>
+      <div class="dp-day">26 juni</div>
+    </div>
+    <div class="day-pill" onclick="showDay(1,this)">
+      <div class="dp-label">Zaterdag</div>
+      <div class="dp-day">27 juni</div>
+    </div>
+    <div class="day-pill" onclick="showDay(2,this)">
+      <div class="dp-label">Zondag</div>
+      <div class="dp-day">28 juni</div>
+    </div>
+  </div>
+
+  <!-- DAY 1 -->
+  <div class="day-panel active" id="day0">
+    <div class="day-eyebrow">Aankomst dag — 09:00 vertrek Rotterdam</div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#2D6A4F"></div>
+        <div class="c-name">Ile de la Cite / Pont Neuf</div>
+        <div class="c-time">~15:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('pontneuf')"><div class="loc-icon" style="background:#DCF0E6">&#127806;</div><div class="loc-body"><div class="loc-name">Pont Neuf</div><div class="loc-desc">Oudste brug van Parijs, uitzicht over de Seine</div><div class="loc-badges"><span class="badge b-must">Must-do</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('sainte-chapelle')"><div class="loc-icon" style="background:#DCF0E6">&#9968;</div><div class="loc-body"><div class="loc-name">Sainte-Chapelle</div><div class="loc-desc">Gothische glasramen, weinig wachtrij vrijdagmiddag</div><div class="loc-badges"><span class="badge b-opt">Optioneel</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('conticini')"><div class="loc-icon" style="background:#FDF0DC">&#127940;</div><div class="loc-body"><div class="loc-name">Philippe Conticini</div><div class="loc-desc">De TikTok-beroemde gigantische croissant</div><div class="loc-addr">27 Place Dauphine, 75001</div><div class="loc-badges"><span class="badge b-must">Must-do</span><span class="badge b-warn">Bel vooraf</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('samaritaine')"><div class="loc-icon" style="background:#E8EEFF">&#127968;</div><div class="loc-body"><div class="loc-name">La Samaritaine</div><div class="loc-desc">Iconic warenhuis, Art Nouveau architectuur</div><div class="loc-badges"><span class="badge b-opt">Gratis binnenlopen</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#C8872A"></div>
+        <div class="c-name">Eiffeltoren + Champ de Mars</div>
+        <div class="c-time">~17:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('eiffel')"><div class="loc-icon" style="background:#FDF0DC">&#127979;</div><div class="loc-body"><div class="loc-name">Eiffeltoren</div><div class="loc-desc">Eerste moment voor You Yuan. Rondlopen, foto's</div><div class="loc-badges"><span class="badge b-must">Must-do</span><span class="badge b-opt">Lime fiets optioneel</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('ruecler')"><div class="loc-icon" style="background:#DCF0E6">&#127873;</div><div class="loc-body"><div class="loc-name">Rue Cler</div><div class="loc-desc">Levendige marktstraat, eerste terrasje</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('branly')"><div class="loc-icon" style="background:#DCF0E6">&#127807;</div><div class="loc-body"><div class="loc-name">Quai Branly tuin</div><div class="loc-desc">Groene tuin, gratis, goed bij hitte</div><div class="loc-badges"><span class="badge b-opt">Gratis</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#2557A7"></div>
+        <div class="c-name">Saint-Germain-des-Pres</div>
+        <div class="c-time">~18:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('saintgermain')"><div class="loc-icon" style="background:#E8EEFF">&#128694;</div><div class="loc-body"><div class="loc-name">Boulevard Saint-Germain + Rue de Buci</div><div class="loc-desc">Mooiste slenterbuurt van Parijs voor dag 1</div><div class="loc-badges"><span class="badge b-tip">Gezelligste wijk dag 1</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('deflore')"><div class="loc-icon" style="background:#FDF0DC">&#9749;</div><div class="loc-body"><div class="loc-name">Cafe de Flore / Les Deux Magots</div><div class="loc-desc">Iconische Parijse terrassen</div><div class="loc-badges"><span class="badge b-opt">Optioneel</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('shakespeare')"><div class="loc-icon" style="background:#E8EEFF">&#128218;</div><div class="loc-body"><div class="loc-name">Shakespeare and Company</div><div class="loc-desc">Beroemde boekwinkel aan de Seine, gratis</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('luxembourg')"><div class="loc-icon" style="background:#DCF0E6">&#127795;</div><div class="loc-body"><div class="loc-name">Jardin du Luxembourg</div><div class="loc-desc">Mooiste park van Parijs, goed bij hitte</div><div class="loc-badges"><span class="badge b-opt">Gratis</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#C0404A"></div>
+        <div class="c-name">Diner opties</div>
+        <div class="c-time">~19:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="opts-label">Kies een optie</div>
+        <div class="loc-item" onclick="openModal('victoires')"><div class="loc-icon" style="background:#FEEEEE">&#127830;</div><div class="loc-body"><div class="loc-name">Bistrot Victoires</div><div class="loc-desc">Geen reservering, steak frites, duck confit</div><div class="loc-badges"><span class="badge b-must">Aanbevolen dag 1</span><span class="badge b-opt">EUR 20 - 30</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('antiquaires')"><div class="loc-icon" style="background:#FEEEEE">&#127863;</div><div class="loc-body"><div class="loc-name">Les Antiquaires</div><div class="loc-desc">Typisch Franse bistro, rustige sfeer</div><div class="loc-badges"><span class="badge b-alt">Alternatief</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('chezgeorges')"><div class="loc-icon" style="background:#FEEEEE">&#127937;</div><div class="loc-body"><div class="loc-name">Chez Georges</div><div class="loc-desc">Beste steak frites, alleen vrijdag open</div><div class="loc-badges"><span class="badge b-warn">Alleen vrijdag</span><span class="badge b-res">Bel vooraf</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('piedcochon')"><div class="loc-icon" style="background:#FEEEEE">&#127830;</div><div class="loc-body"><div class="loc-name">Au Pied de Cochon</div><div class="loc-desc">24/7 open, no-stress na lang rijden</div><div class="loc-badges"><span class="badge b-alt">No-stress optie</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('josephine')"><div class="loc-icon" style="background:#FEEEEE">&#128081;</div><div class="loc-body"><div class="loc-name">Josephine Chez Dumonet</div><div class="loc-desc">Chiquer. Beef bourguignon, souffle</div><div class="loc-badges"><span class="badge b-res">Reserveer</span><span class="badge b-opt">EUR 60 - 80+</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#5B3A8A"></div>
+        <div class="c-name">Avond opties</div>
+        <div class="c-time">~22:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('cafeoz')"><div class="loc-icon" style="background:#EDE8F8">&#127867;</div><div class="loc-body"><div class="loc-name">Cafe Oz</div><div class="loc-desc">De Beurs van Parijs. Relaxed eerste avond</div><div class="loc-badges"><span class="badge b-tip">Relaxed eerste avond</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY 2 -->
+  <div class="day-panel" id="day1">
+    <div class="day-eyebrow">De grote dag — 09:00 opstaan, 09:30 de deur uit</div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#2D6A4F"></div>
+        <div class="c-name">Le Marais Food + Shop tour</div>
+        <div class="c-time">09:30 - 12:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="opts-label">Food binnen 500m</div>
+        <div class="loc-item" onclick="openModal('carre')"><div class="loc-icon" style="background:#DCF0E6">&#127828;</div><div class="loc-body"><div class="loc-name">Carre Pain de Mie</div><div class="loc-desc">Japanse katsu sandwich, TikTok-waardig</div><div class="loc-addr">5 Rue Rambuteau, 75004</div><div class="loc-badges"><span class="badge b-must">Ochtend snack</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('voyage')"><div class="loc-icon" style="background:#DCF0E6">&#129379;</div><div class="loc-body"><div class="loc-name">Voyage Gourmand</div><div class="loc-desc">EUR 1,50 baozi's, 2 min van Carre</div><div class="loc-addr">50 Rue Rambuteau, 75003</div><div class="loc-badges"><span class="badge b-must">Ochtend snack</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('homer')"><div class="loc-icon" style="background:#DCF0E6">&#129432;</div><div class="loc-body"><div class="loc-name">Homer Lobster</div><div class="loc-desc">Lobster roll, zelfde Rue Rambuteau</div><div class="loc-badges"><span class="badge b-must">Ochtend snack</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('alain')"><div class="loc-icon" style="background:#DCF0E6">&#127812;</div><div class="loc-body"><div class="loc-name">Chez Alain Miam Miam</div><div class="loc-desc">Franse broodjes subway-style</div><div class="loc-addr">26 Rue Charlot, 75003</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('marchenfants')"><div class="loc-icon" style="background:#DCF0E6">&#127978;</div><div class="loc-body"><div class="loc-name">Marche des Enfants Rouges</div><div class="loc-desc">Oudste overdekte markt van Parijs (1615)</div><div class="loc-addr">39 Rue de Bretagne, 75003</div><div class="loc-badges"><span class="badge b-must">Must-do</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="opts-label">Shop in dezelfde buurt</div>
+        <div class="loc-item" onclick="openModal('stussy')"><div class="loc-icon" style="background:#EDE8F8">&#128084;</div><div class="loc-body"><div class="loc-name">Stussy Paris</div><div class="loc-desc">Open za 11:00 - 19:30</div><div class="loc-addr">44 Rue du Temple, 75004</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('supreme')"><div class="loc-icon" style="background:#EDE8F8">&#128308;</div><div class="loc-body"><div class="loc-name">Supreme Paris</div><div class="loc-desc">Open za 11:00 - 19:00</div><div class="loc-addr">20 Rue Barbette, 75003</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('ami')"><div class="loc-icon" style="background:#EDE8F8">&#129461;</div><div class="loc-body"><div class="loc-name">Ami Paris</div><div class="loc-desc">Parijse mode, aanrader</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('bhv')"><div class="loc-icon" style="background:#E8EEFF">&#127968;</div><div class="loc-body"><div class="loc-name">BHV Marais</div><div class="loc-desc">Groot warenhuis, goed om even door te lopen</div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#C0404A"></div>
+        <div class="c-name">Lunch opties</div>
+        <div class="c-time">~12:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('zhao')"><div class="loc-icon" style="background:#FEEEEE">&#127837;</div><div class="loc-body"><div class="loc-name">La Taverne de Zhao</div><div class="loc-desc">Langste noodles van Parijs, family style Chinees</div><div class="loc-badges"><span class="badge b-must">Aanbevolen</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('kodawarit')"><div class="loc-icon" style="background:#FEEEEE">&#127837;</div><div class="loc-body"><div class="loc-name">Kodawari Tsukiji</div><div class="loc-desc">Vis ramen, Michelin-vermeld. Kom voor 13:00</div><div class="loc-badges"><span class="badge b-tip">Kom vroeg</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('kodawariy')"><div class="loc-icon" style="background:#FEEEEE">&#127837;</div><div class="loc-body"><div class="loc-name">Kodawari Yokocho</div><div class="loc-desc">Normale ramen, Saint-Germain</div><div class="loc-badges"><span class="badge b-alt">Alternatief</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('pinkmamma')"><div class="loc-icon" style="background:#FEEEEE">&#127829;</div><div class="loc-body"><div class="loc-name">Pink Mamma</div><div class="loc-desc">Populair Italiaans, reserveer ver van tevoren</div><div class="loc-badges"><span class="badge b-res">Reserveer vooraf</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('tsujiri')"><div class="loc-icon" style="background:#DCF0E6">&#127815;</div><div class="loc-body"><div class="loc-name">Tsujiri</div><div class="loc-desc">Matcha speciaalzaak, dessert tussendoor</div><div class="loc-badges"><span class="badge b-opt">Dessert / snack</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#2557A7"></div>
+        <div class="c-name">Grands Boulevards + Champs-Elysees</div>
+        <div class="c-time">~14:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('gl')"><div class="loc-icon" style="background:#E8EEFF">&#127970;</div><div class="loc-body"><div class="loc-name">Galeries Lafayette Homme</div><div class="loc-desc">Groot herenmode warenhuis</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('printemps')"><div class="loc-icon" style="background:#E8EEFF">&#127970;</div><div class="loc-body"><div class="loc-name">Printemps Haussmann</div><div class="loc-desc">Naast Galeries Lafayette, doe ze in een blok</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('arc')"><div class="loc-icon" style="background:#E8EEFF">&#127966;</div><div class="loc-body"><div class="loc-name">Champs-Elysees + Arc de Triomphe</div><div class="loc-desc">Lopen of Lime fiets. Arc gratis bekijken</div><div class="loc-badges"><span class="badge b-must">Must-do</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('kith')"><div class="loc-icon" style="background:#EDE8F8">&#128095;</div><div class="loc-body"><div class="loc-name">Kith Paris</div><div class="loc-desc">Open za 10:00 - 20:00. Eigen cafe erbinnen</div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#5B3A8A"></div>
+        <div class="c-name">Wine + kaas tasting</div>
+        <div class="c-time">~16:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item"><div class="loc-icon" style="background:#EDE8F8">&#127863;</div><div class="loc-body"><div class="loc-name">Wine + kaas tasting</div><div class="loc-desc">Locatie nog te bepalen. Houd tijdslot vrij. Duurt ca. 1u45</div><div class="loc-badges"><span class="badge b-res">Boek vooraf</span><span class="badge b-warn">Locatie open</span></div></div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#C0404A"></div>
+        <div class="c-name">Diner opties</div>
+        <div class="c-time">~19:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('paulbert')"><div class="loc-icon" style="background:#FEEEEE">&#127830;</div><div class="loc-body"><div class="loc-name">Bistrot Paul Bert</div><div class="loc-desc">Beste steak au poivre van Parijs</div><div class="loc-badges"><span class="badge b-must">Aanbevolen</span><span class="badge b-res">Bel +33 1 43 72 24 01</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('chinatown')"><div class="loc-icon" style="background:#FEEEEE">&#129380;</div><div class="loc-body"><div class="loc-name">Chinatown Avenue de Choisy</div><div class="loc-desc">Spontaan binnenlopen, geen reservering</div><div class="loc-badges"><span class="badge b-alt">Spontaan</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('trainbleu')"><div class="loc-icon" style="background:#FEEEEE">&#128642;</div><div class="loc-body"><div class="loc-name">Le Train Bleu</div><div class="loc-desc">Spectaculair Belle Epoque in Gare de Lyon</div><div class="loc-badges"><span class="badge b-res">Reserveer</span><span class="badge b-opt">Luxe optie</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#5B3A8A"></div>
+        <div class="c-name">Uitgaan opties</div>
+        <div class="c-time">~22:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('pachamama')"><div class="loc-icon" style="background:#EDE8F8">&#127926;</div><div class="loc-body"><div class="loc-name">Club Pachamama</div><div class="loc-desc">Clubsfeer Bastille, open tot 06:00</div><div class="loc-badges"><span class="badge b-must">Aanbevolen</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('cafeoz')"><div class="loc-icon" style="background:#EDE8F8">&#127867;</div><div class="loc-body"><div class="loc-name">Cafe Oz</div><div class="loc-desc">Als vrijdag niet gedaan</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item"><div class="loc-icon" style="background:#EDE8F8">&#127911;</div><div class="loc-body"><div class="loc-name">Badaboum / Concrete / Le Klub</div><div class="loc-desc">Oberkampf cluster. Le Klub heeft K-pop vibes</div><div class="loc-badges"><span class="badge b-alt">Backup</span></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAY 3 -->
+  <div class="day-panel" id="day2">
+    <div class="day-eyebrow">Rustige afsluiter + vertrek ~15:30</div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#C8872A"></div>
+        <div class="c-name">Brunch opties</div>
+        <div class="c-time">~11:00</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item" onclick="openModal('immersion')"><div class="loc-icon" style="background:#FDF0DC">&#9749;</div><div class="loc-body"><div class="loc-name">Immersion Vendome</div><div class="loc-desc">TikTok-beroemd. Verse jus, eggs benny</div><div class="loc-badges"><span class="badge b-must">Aanbevolen</span><span class="badge b-res">Reserveer vooraf</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('immersioneiffel')"><div class="loc-icon" style="background:#FDF0DC">&#127979;</div><div class="loc-body"><div class="loc-name">Immersion Tour Eiffel</div><div class="loc-desc">Zelfde concept bij de Eiffeltoren</div><div class="loc-badges"><span class="badge b-alt">Alternatief</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('alain')"><div class="loc-icon" style="background:#FDF0DC">&#127812;</div><div class="loc-body"><div class="loc-name">Chez Alain Miam Miam</div><div class="loc-desc">Lichte broodjes, lichter alternatief</div><div class="loc-badges"><span class="badge b-alt">Lichter alternatief</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('marchenfants')"><div class="loc-icon" style="background:#FDF0DC">&#127978;</div><div class="loc-body"><div class="loc-name">Marche des Enfants Rouges</div><div class="loc-desc">Ook open op zondag</div><div class="loc-badges"><span class="badge b-alt">Ook zo open</span></div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster open">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#2557A7"></div>
+        <div class="c-name">Laatste cluster, kies een wijk</div>
+        <div class="c-time">~12:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="opts-label">Optie A: Montmartre (aanrader voor You Yuan)</div>
+        <div class="loc-item" onclick="openModal('montmartre')"><div class="loc-icon" style="background:#E8EEFF">&#9962;</div><div class="loc-body"><div class="loc-name">Sacre-Coeur + Montmartre</div><div class="loc-desc">Smalle straatjes, uitzicht over Parijs. Op route naar Clichy</div><div class="loc-badges"><span class="badge b-must">You Yuan must-see</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('saintouen')"><div class="loc-icon" style="background:#E8EEFF">&#128722;</div><div class="loc-body"><div class="loc-name">Marche aux puces de Saint-Ouen</div><div class="loc-desc">Grootste vlooienmarkt Europa, op route Clichy</div><div class="loc-badges"><span class="badge b-tip">Op route Clichy</span></div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="opts-label">Optie B: Saint-Germain / Rive Gauche</div>
+        <div class="loc-item" onclick="openModal('bonmarche')"><div class="loc-icon" style="background:#DCF0E6">&#127968;</div><div class="loc-body"><div class="loc-name">Le Bon Marche</div><div class="loc-desc">Meest luxe warenhuis van Parijs</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="loc-item" onclick="openModal('luxembourg')"><div class="loc-icon" style="background:#DCF0E6">&#127795;</div><div class="loc-body"><div class="loc-name">Jardin du Luxembourg</div><div class="loc-desc">Mooie afsluiter in het groen</div></div><div class="loc-arrow">&#8250;</div></div>
+        <div class="opts-label">Optie C: Le Marais (als za niet alles gehaald)</div>
+        <div class="loc-item" onclick="openModal('vosges')"><div class="loc-icon" style="background:#FDF0DC">&#127963;</div><div class="loc-body"><div class="loc-name">Place des Vosges</div><div class="loc-desc">Mooiste plein van Parijs, rustig zondagmiddag</div></div><div class="loc-arrow">&#8250;</div></div>
+      </div>
+    </div>
+
+    <div class="cluster">
+      <div class="cluster-header" onclick="toggleCluster(this)">
+        <div class="c-dot" style="background:#888"></div>
+        <div class="c-name">Vertrek Rotterdam</div>
+        <div class="c-time">~15:30</div>
+        <div class="c-chevron">&#9660;</div>
+      </div>
+      <div class="cluster-body">
+        <div class="loc-item"><div class="loc-icon" style="background:#F0F0F0">&#128664;</div><div class="loc-body"><div class="loc-name">Terug naar Airbnb Clichy</div><div class="loc-desc">Auto ophalen, vertrek ca. 15:30. Aankomst Rotterdam ca. 20:30</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAP SCREEN -->
+<div class="screen" id="screen-map">
+  <div id="map"></div>
+  <div class="map-legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#2D6A4F"></div>Vrijdag</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#C8872A"></div>Zaterdag</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2557A7"></div>Zondag</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#C0404A"></div>Diner</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#5B3A8A"></div>Uitgaan</div>
+  </div>
+</div>
+
+<!-- WEATHER SCREEN -->
+<div class="screen" id="screen-weather">
+  <div class="weather-screen">
+    <div class="ww-card">
+      <div class="ww-sky">
+        <div class="ww-city">Parijs, Frankrijk</div>
+        <div class="ww-temp-row">
+          <div class="ww-temp">36°</div>
+          <div class="ww-icon">&#9728;&#65039;</div>
+        </div>
+        <div class="ww-cond">Vrijdag, zonnig en heet</div>
+      </div>
+      <div class="ww-body">
+        <div class="ww-row"><div class="ww-d">Vr</div><div class="ww-ico">&#9728;&#65039;</div><div class="ww-bar-wrap"><div class="ww-bar" style="width:90%;background:linear-gradient(to right,#FAC775,#EF4444)"></div></div><div class="ww-t">36°</div></div>
+        <div class="ww-row"><div class="ww-d">Za</div><div class="ww-ico">&#9925;</div><div class="ww-bar-wrap"><div class="ww-bar" style="width:88%;background:linear-gradient(to right,#FAC775,#EF4444)"></div></div><div class="ww-t">36°</div></div>
+        <div class="ww-row"><div class="ww-d">Zo</div><div class="ww-ico">&#127783;&#65039;</div><div class="ww-bar-wrap"><div class="ww-bar" style="width:55%;background:linear-gradient(to right,#85B7EB,#378ADD)"></div></div><div class="ww-t">29°</div></div>
+        <div class="ww-note">Zondag 50% kans op regen. Zonnebrand SPF50+ mee voor vrijdag en zaterdag. Zonsondergang: 21:58.</div>
+      </div>
+    </div>
+
+    <div class="tips-card">
+      <div class="tips-head"><div class="tips-title">Practical tips</div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Crit'Air sticker</strong><span>T-Cross 2020 wordt Crit'Air 1. Bestel via certificat-air.gouv.fr vóór vertrek</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Hitte vrijdag + zaterdag</strong><span>36 graden. Water meenemen, schaduw opzoeken</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Gay Pride 28 juni</strong><span>Zondag drukte in centrum. Plan iets vroeger vertrek</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Metro</strong><span>Navigo Easy kaart. Laatste trein za ca. 01:15. Daarna Uber of Bolt</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Zakkenrollers</strong><span>Eiffeltoren, Champs-Elysees, metro lijn 1. Rugzak voor je houden</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Clubs</strong><span>Vol na 01:00. Start 23:00 is perfect timing</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Cash</strong><span>EUR 50 - 100 meenemen voor clubs en markten</span></div></div>
+      <div class="tip-item"><div class="tip-dot"></div><div class="tip-body"><strong>Philippe Conticini</strong><span>Bel van tevoren voor de grote croissant!</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- INFO SCREEN -->
+<div class="screen" id="screen-info">
+  <div class="info-screen">
+    <div class="info-section">
+      <div class="info-section-title">Reserveer voor vertrek</div>
+      <div class="res-card">
+        <div class="res-item"><div class="res-num">1</div><div class="res-body"><div class="res-name">Airbnb Experience kaas + wijn</div><div class="res-detail">Boek via airbnb.nl/experiences/1019730. Kies 16:00 slot zaterdag. EUR 47 p.p. = EUR 141 totaal</div></div></div>
+        <div class="res-item"><div class="res-num">2</div><div class="res-body"><div class="res-name">Immersion Vendome brunch</div><div class="res-detail">Via immersionparis.fr. Zondag 28 juni ca. 11:00. Altijd vol op zondag</div></div></div>
+        <div class="res-item"><div class="res-num">3</div><div class="res-body"><div class="res-name">Bistrot Paul Bert</div><div class="res-detail">Telefonisch: +33 1 43 72 24 01. Geen online reservering. Bel 1 - 2 weken van tevoren</div></div></div>
+        <div class="res-item"><div class="res-num">4</div><div class="res-body"><div class="res-name">Philippe Conticini</div><div class="res-detail">Bel van tevoren voor de grote croissant. Bakken op bestelling</div></div></div>
+        <div class="res-item"><div class="res-num">5</div><div class="res-body"><div class="res-name">Asian Night check</div><div class="res-detail">Volg @asianhype.event + @koreannightofficial. Check ca. 10 - 12 juni. Tickets via Shotgun</div></div></div>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <div class="info-section-title">Trip details</div>
+      <div class="info-card">
+        <div class="info-item"><div class="info-item-icon">&#128663;</div><div class="info-item-body"><div class="info-item-name">Vertrek</div><div class="info-item-desc">Vrijdag 26 juni, 09:00 vanuit Kralingse Zoom. Aankomst Clichy ca. 13:30</div></div></div>
+        <div class="info-item"><div class="info-item-icon">&#127968;</div><div class="info-item-body"><div class="info-item-name">Airbnb</div><div class="info-item-desc">Le Nomad Chic, 29 Rue Henri Barbusse, Clichy 92110. Auto staat hier het hele weekend</div></div></div>
+        <div class="info-item"><div class="info-item-icon">&#128104;&#128105;&#128103;</div><div class="info-item-body"><div class="info-item-name">Groep</div><div class="info-item-desc">You Yuan, Stephen, Eddy. VW T-Cross 2020</div></div></div>
+        <div class="info-item"><div class="info-item-icon">&#128652;</div><div class="info-item-body"><div class="info-item-name">Vervoer in Parijs</div><div class="info-item-desc">Metro en lopen. Auto blijft bij Airbnb. Navigo Easy kaart aanbevolen</div></div></div>
+        <div class="info-item"><div class="info-item-icon">&#128664;</div><div class="info-item-body"><div class="info-item-name">Terug</div><div class="info-item-desc">Zondag 28 juni, ca. 15:30 vertrek. Aankomst Rotterdam ca. 20:30</div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM TAB BAR -->
+<div class="tabbar">
+  <button class="tab-btn active" onclick="showScreen('planning',this)">
+    <div class="tab-icon">&#128197;</div>
+    <div class="tab-label">Planning</div>
+  </button>
+  <button class="tab-btn" onclick="showScreen('map',this)">
+    <div class="tab-icon">&#128205;</div>
+    <div class="tab-label">Kaart</div>
+  </button>
+  <button class="tab-btn" onclick="showScreen('weather',this)">
+    <div class="tab-icon">&#9728;&#65039;</div>
+    <div class="tab-label">Weer + Tips</div>
+  </button>
+  <button class="tab-btn" onclick="showScreen('info',this)">
+    <div class="tab-icon">&#128203;</div>
+    <div class="tab-label">Info</div>
+  </button>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const POPUP_DATA = {
+  pontneuf:{icon:'🌉',name:'Pont Neuf',type:'Landmark · 1e arr.',desc:'De oudste brug van Parijs, voltooid in 1607. Prachtig uitzicht over de Seine. Eerste foto-spot van het weekend.',addr:'75001 Paris',tips:['Beste foto vanuit het midden richting Ile de la Cite','Square du Vert-Galant direct eronder','Zonsondergang ca. 21:58'],gmaps:'https://maps.google.com/?q=Pont+Neuf+Paris',badges:['Must-do']},
+  'sainte-chapelle':{icon:'⛪',name:'Sainte-Chapelle',type:'Monument · 1e arr.',desc:'Gothische kapel met de mooiste glasramen van Europa.',addr:'8 Bd du Palais, 75001',tips:['Wachtrij kort op vrijdagmiddag'],gmaps:'https://maps.google.com/?q=Sainte+Chapelle+Paris',badges:['Optioneel']},
+  conticini:{icon:'🥐',name:'Philippe Conticini',type:'Patisserie · Ile de la Cite',desc:'De TikTok-beroemde gigantische croissant. Een exemplaar is groot genoeg voor meerdere personen. Bel van tevoren.',addr:'27 Place Dauphine, 75001',tips:['Bel VAN TEVOREN. Ze bakken op bestelling','Open za 09:30','Zowel plain als chocolade versie'],gmaps:'https://maps.google.com/?q=Philippe+Conticini+Paris',badges:['Must-do','Bel vooraf']},
+  samaritaine:{icon:'🏬',name:'La Samaritaine',type:'Warenhuis · 1e arr.',desc:'Iconic warenhuis naast Pont Neuf, heropend 2021. Art Nouveau architectuur. Gratis binnenwandelen.',addr:'9 Rue de la Monnaie, 75001',gmaps:'https://maps.google.com/?q=La+Samaritaine+Paris',badges:['Gratis binnenlopen']},
+  eiffel:{icon:'🗼',name:'Eiffeltoren + Champ de Mars',type:'Landmark · 7e arr.',desc:'Eerste moment voor You Yuan. Rondlopen, liggen op Champ de Mars, foto\'s. Hoeft niet naar boven.',addr:'Champ de Mars, 75007',tips:['Metro 13 richting Bir-Hakeim','Lime fiets langs de Seine is mooi','Zonsondergang ca. 21:58'],gmaps:'https://maps.google.com/?q=Eiffel+Tower+Paris',badges:['Must-do']},
+  ruecler:{icon:'🧺',name:'Rue Cler',type:'Marktstraat · 7e arr.',desc:'Levendige voetgangersstraat vlakbij de Eiffeltoren. Bakkers, kaaswinkel, terrasjes.',addr:'Rue Cler, 75007',gmaps:'https://maps.google.com/?q=Rue+Cler+Paris'},
+  branly:{icon:'🌿',name:'Quai Branly tuin',type:'Tuin · 7e arr.',desc:'Groene tuin achter het museum, gratis. Perfect voor de hitte met uitzicht op de toren.',addr:'37 Quai Branly, 75007',gmaps:'https://maps.google.com/?q=Musee+du+Quai+Branly+Paris',badges:['Gratis']},
+  saintgermain:{icon:'🚶',name:'Saint-Germain-des-Pres',type:'Wijk · 6e arr.',desc:'Mooiste slenterbuurt van Parijs. Boulevard Saint-Germain, Rue de Buci, terrasjes.',addr:'75006 Paris',gmaps:'https://maps.google.com/?q=Saint+Germain+des+Pres+Paris',badges:['Gezelligste wijk dag 1']},
+  deflore:{icon:'☕',name:'Cafe de Flore',type:'Iconisch cafe · 6e arr.',desc:'Een van de meest beroemde cafes ter wereld. EUR 8 voor koffie maar de sfeer is onbetaalbaar.',addr:'172 Bd Saint-Germain, 75006',gmaps:'https://maps.google.com/?q=Cafe+de+Flore+Paris',badges:['Optioneel']},
+  shakespeare:{icon:'📚',name:'Shakespeare and Company',type:'Boekwinkel · 5e arr.',desc:'Meest beroemde Engelse boekwinkel ter wereld, opgericht 1951. Gratis binnenlopen.',addr:'37 Rue de la Bucherie, 75005',gmaps:'https://maps.google.com/?q=Shakespeare+and+Company+Paris',badges:['Gratis']},
+  luxembourg:{icon:'🌳',name:'Jardin du Luxembourg',type:'Park · 6e arr.',desc:'Het mooiste park van Parijs. Fontein, stoeltjes, mensen kijken. Perfect bij hitte.',addr:'75006 Paris',gmaps:'https://maps.google.com/?q=Jardin+du+Luxembourg+Paris',badges:['Gratis']},
+  victoires:{icon:'🥩',name:'Bistrot Victoires',type:'Bistro · 1e arr. · EUR 20 - 30',desc:'Klassieke Parijse bistro. Geen reservering nodig. Duck confit, steak frites, escargot.',addr:'6 Rue de la Vrilliere, 75001',tips:['Geen reservering maar kom op tijd','Open tot 23:00'],gmaps:'https://maps.google.com/?q=Bistrot+Victoires+Paris',badges:['Aanbevolen dag 1']},
+  antiquaires:{icon:'🍷',name:'Les Antiquaires',type:'Bistro · 7e arr.',desc:'Typisch Franse bistro in Saint-Germain. Rustige sfeer.',addr:'13 Rue du Bac, 75007',gmaps:'https://maps.google.com/?q=Les+Antiquaires+Paris',badges:['Alternatief']},
+  chezgeorges:{icon:'🥐',name:'Chez Georges',type:'Bistro · 2e arr. · EUR 40 - 100',desc:'Legendarische bistro. Steak frites die velen de beste van Parijs noemen. Alleen vrijdag open.',addr:'1 Rue du Mail, 75002',tips:['Alleen vrijdag open dit weekend','Geen online reservering'],gmaps:'https://maps.google.com/?q=Chez+Georges+Paris',badges:['Alleen vrijdag','Bel vooraf']},
+  piedcochon:{icon:'🐷',name:'Au Pied de Cochon',type:'Brasserie · 1e arr.',desc:'24/7 open Parijse brasserie. Groot, geen wachttijd. Goed na lang rijden.',addr:'6 Rue Coquilliere, 75001',gmaps:'https://maps.google.com/?q=Au+Pied+de+Cochon+Paris',badges:['No-stress optie']},
+  josephine:{icon:'👑',name:'Josephine Chez Dumonet',type:'Bistro · 6e arr. · EUR 60 - 80+',desc:'Beef bourguignon, Grand Marnier souffle. Meest chique optie.',addr:'117 Rue du Cherche-Midi, 75006',gmaps:'https://maps.google.com/?q=Josephine+Chez+Dumonet+Paris',badges:['Reserveer']},
+  cafeoz:{icon:'🍺',name:'Cafe Oz',type:'Kroeg · 1e arr.',desc:'De Beurs van Parijs. Kroegsfeer, internationale crowd, betaalbare drankjes.',addr:'18 Rue Saint Denis, 75001',gmaps:'https://maps.google.com/?q=Cafe+Oz+Paris',badges:['Relaxed eerste avond']},
+  carre:{icon:'🥪',name:'Carre Pain de Mie',type:'Broodjes · 4e arr.',desc:'Japanse x Franse katsu sandwich. Unieke combo, TikTok-waardig.',addr:'5 Rue Rambuteau, 75004',tips:['Zelfde straat als Voyage Gourmand','Doe ze in een ronde'],gmaps:'https://maps.google.com/?q=Carre+Pain+de+Mie+Paris',badges:['Ochtend snack']},
+  voyage:{icon:'🥟',name:'Voyage Gourmand',type:'Aziatisch · 3e arr.',desc:'EUR 1,50 baozi\'s. Goedkoopste en lekkerste snack van Parijs.',addr:'50 Rue Rambuteau, 75003',tips:['EUR 1,50 per stuk','2 minuten van Carre Pain de Mie'],gmaps:'https://maps.google.com/?q=Voyage+Gourmand+Paris',badges:['Ochtend snack']},
+  homer:{icon:'🦞',name:'Homer Lobster',type:'Seafood · 4e arr.',desc:'De beste lobster roll van Parijs. Compact, snel, lekker.',addr:'21 Rue Rambuteau, 75004',gmaps:'https://maps.google.com/?q=Homer+Lobster+Paris',badges:['Ochtend snack']},
+  alain:{icon:'🥖',name:'Chez Alain Miam Miam',type:'Broodjes · 3e arr.',desc:'Franse broodjes subway-style. Verse ingredienten, grote porties.',addr:'26 Rue Charlot, 75003',gmaps:'https://maps.google.com/?q=Chez+Alain+Miam+Miam+Paris'},
+  marchenfants:{icon:'🏪',name:'Marche des Enfants Rouges',type:'Markt · 3e arr.',desc:'Oudste overdekte markt van Parijs (1615). Marokkaanse, Japanse, Italiaanse en Franse stands.',addr:'39 Rue de Bretagne, 75003',tips:['Open di t/m zo','Zaterdagochtend gezelligst','Zondag ook open'],gmaps:'https://maps.google.com/?q=Marche+des+Enfants+Rouges+Paris',badges:['Must-do']},
+  stussy:{icon:'👕',name:'Stussy Paris',type:'Streetwear · Le Marais',desc:'Parijse flagship. Paris-exclusieve items. Open za 11 - 19:30, zo 14 - 19:00.',addr:'44 Rue du Temple, 75004',gmaps:'https://maps.google.com/?q=Stussy+Paris'},
+  supreme:{icon:'🔴',name:'Supreme Paris',type:'Streetwear · Le Marais',desc:'Open za 11 - 19:00, zo 12 - 18:00.',addr:'20 Rue Barbette, 75003',gmaps:'https://maps.google.com/?q=Supreme+Paris'},
+  ami:{icon:'🧥',name:'Ami Paris',type:'Fashion · Le Marais',desc:'Parijse mode met een zachte touch. Een van de meest geliefde Parijse merken.',addr:'Le Marais, Paris',gmaps:'https://maps.google.com/?q=Ami+Paris'},
+  bhv:{icon:'🏬',name:'BHV Marais',type:'Warenhuis · 4e arr.',desc:'Groot warenhuis in Le Marais. Goed om even door te lopen.',addr:'52 Rue de Rivoli, 75004',gmaps:'https://maps.google.com/?q=BHV+Marais+Paris'},
+  zhao:{icon:'🍝',name:'La Taverne de Zhao',type:'Chinees · 2e arr. · EUR 10 - 20',desc:'Langste noodles van Parijs, live gerekt aan tafel. Family style. Een van de populairste Chinese restaurants van Parijs.',addr:'166 Rue Montmartre, 75002',gmaps:'https://maps.google.com/?q=La+Taverne+de+Zhao+Paris',badges:['Aanbevolen']},
+  kodawarit:{icon:'🍜',name:'Kodawari Tsukiji',type:'Ramen · 1e arr. · EUR 20 - 30',desc:'Michelin-vermeld vis-bouillon ramen. Immersief decor dat een Japanse vismarkt nabootst.',addr:'12 Rue de Richelieu, 75001',tips:['Geen reservering, kom voor 13:00'],gmaps:'https://maps.google.com/?q=Kodawari+Ramen+Tsukiji+Paris',badges:['Kom vroeg']},
+  kodawariy:{icon:'🍜',name:'Kodawari Yokocho',type:'Ramen · 6e arr.',desc:'Normale kip-bouillon ramen, Saint-Germain locatie.',addr:'29 Rue Mazarine, 75006',gmaps:'https://maps.google.com/?q=Kodawari+Yokocho+Paris',badges:['Alternatief']},
+  pinkmamma:{icon:'🍕',name:'Pink Mamma',type:'Italiaans · 9e arr. · EUR 20 - 40',desc:'Een van de populairste restaurants van Parijs. Altijd vol, reserveer ver van tevoren.',addr:'20bis Rue de Douai, 75009',gmaps:'https://maps.google.com/?q=Pink+Mamma+Paris',badges:['Reserveer vooraf']},
+  tsujiri:{icon:'🍵',name:'Tsujiri',type:'Matcha · 1e arr.',desc:'Japanse matcha-speciaalzaak. Matcha soft serve, lattes. Meer als dessert.',addr:'55 Rue des Petits Champs, 75001',gmaps:'https://maps.google.com/?q=Tsujiri+Paris',badges:['Dessert / snack']},
+  gl:{icon:'🏬',name:'Galeries Lafayette Homme',type:'Herenmode · 9e arr.',desc:'Groot herenmode warenhuis. Meerdere verdiepingen menswear.',addr:'40 Bd Haussmann, 75009',gmaps:'https://maps.google.com/?q=Galeries+Lafayette+Homme+Paris'},
+  printemps:{icon:'🏛️',name:'Printemps Haussmann',type:'Warenhuis · 9e arr.',desc:'Naast Galeries Lafayette, doe ze in een blok.',addr:'64 Bd Haussmann, 75009',gmaps:'https://maps.google.com/?q=Printemps+Haussmann+Paris'},
+  arc:{icon:'🌟',name:'Champs-Elysees + Arc de Triomphe',type:'Landmark · 8e arr.',desc:'De meest iconische laan van Parijs. Arc van buiten bekijken is gratis. Kith zit 8 min lopen.',addr:'75008 Paris',tips:['Arc beklimmen: EUR 13 + 284 treden','Van buiten is gratis en net zo mooi'],gmaps:'https://maps.google.com/?q=Arc+de+Triomphe+Paris',badges:['Must-do']},
+  kith:{icon:'👟',name:'Kith Paris',type:'Streetwear · 8e arr.',desc:'Kith flagship met eigen cafe erbinnen voor een pauze. Open za 10 - 20:00.',addr:'49 Rue Pierre Charron, 75008',gmaps:'https://maps.google.com/?q=Kith+Paris'},
+  paulbert:{icon:'🥩',name:'Bistrot Paul Bert',type:'Bistro · 11e arr. · EUR 35 - 60',desc:'Legendarische bistro. Steak au poivre die velen de beste van Parijs noemen. Alleen telefonisch reserveren.',addr:'18 Rue Paul Bert, 75011',tips:['Telefonisch: +33 1 43 72 24 01','Zelfde buurt als de clubs'],gmaps:'https://maps.google.com/?q=Bistrot+Paul+Bert+Paris',badges:['Aanbevolen','Bel +33 1 43 72 24 01']},
+  chinatown:{icon:'🥢',name:'Chinatown Avenue de Choisy',type:'Aziatisch · 13e arr.',desc:'Het echte Vietnamese kwartier van Parijs. Spontaan binnenlopen.',addr:'Avenue de Choisy, 75013',gmaps:'https://maps.google.com/?q=Chinatown+Paris+Avenue+de+Choisy',badges:['Spontaan']},
+  trainbleu:{icon:'🚂',name:'Le Train Bleu',type:'Frans · Gare de Lyon · EUR 60+',desc:'Spectaculair Belle Epoque restaurant in Gare de Lyon. De zaal is een monument op zich.',addr:'Gare de Lyon, 75012',gmaps:'https://maps.google.com/?q=Le+Train+Bleu+Paris',badges:['Reserveer','Luxe optie']},
+  pachamama:{icon:'🎵',name:'Club Pachamama',type:'Club · 11e arr.',desc:'Clubsfeer in de Bastille-buurt. Open tot 06:00. Vol na 01:00.',addr:'46-48 Rue du Faubourg Saint-Antoine, 75011',tips:['Zelfde buurt als Bistrot Paul Bert','Parijse clubs vol na 01:00'],gmaps:'https://maps.google.com/?q=Club+Pachamama+Paris',badges:['Aanbevolen']},
+  immersion:{icon:'☕',name:'Immersion Vendome',type:'Brunch · 1e arr.',desc:'TikTok-beroemde brunchspot. Verse jus, eggs benny, honey toast. Reserveer vooraf.',addr:'23 Rue Danielle Casanova, 75001',tips:['Reserveer via immersionparis.fr','Open zo 09:00 - 18:00'],gmaps:'https://maps.google.com/?q=Immersion+Vendome+Paris',badges:['Aanbevolen','Reserveer vooraf']},
+  immersioneiffel:{icon:'🗼',name:'Immersion Tour Eiffel',type:'Brunch · 7e arr.',desc:'Zelfde concept als Vendome maar bij de Eiffeltoren.',addr:'83 Av. de la Bourdonnais, 75007',gmaps:'https://maps.google.com/?q=Immersion+Tour+Eiffel+Paris',badges:['Alternatief']},
+  montmartre:{icon:'⛪',name:'Montmartre + Sacre-Coeur',type:'Wijk · 18e arr.',desc:'De romantische Parijse wijk. Sacre-Coeur, smalle straatjes, uitzicht over Parijs. Must voor You Yuan.',addr:'75018 Paris',tips:['Vroeg gaan, na 11:00 erg druk','Sacre-Coeur gratis','Op route terug naar Clichy'],gmaps:'https://maps.google.com/?q=Sacre+Coeur+Paris',badges:['You Yuan must-see']},
+  saintouen:{icon:'🛍️',name:'Marche aux puces de Saint-Ouen',type:'Vlooienmarkt · Saint-Ouen',desc:'Grootste vlooienmarkt van Europa. Open za en zo. Op loopafstand van Clichy.',addr:'Saint-Ouen, 93400',gmaps:'https://maps.google.com/?q=Marche+aux+puces+Saint+Ouen',badges:['Op route Clichy']},
+  bonmarche:{icon:'🏬',name:'Le Bon Marche',type:'Warenhuis · 7e arr.',desc:'Meest luxe warenhuis van Parijs. Grande Epicerie erbij.',addr:'24 Rue de Sevres, 75007',gmaps:'https://maps.google.com/?q=Le+Bon+Marche+Paris'},
+  vosges:{icon:'🏛️',name:'Place des Vosges',type:'Plein · 4e arr.',desc:'Mooiste plein van Parijs. Rustige zondagmiddag sfeer.',addr:'Place des Vosges, 75004',gmaps:'https://maps.google.com/?q=Place+des+Vosges+Paris'},
+};
+
+const MAP_SPOTS=[
+  {lat:48.9031,lng:2.3087,c:'#888',n:'Airbnb Clichy',id:null},
+  {lat:48.8573,lng:2.3413,c:'#2D6A4F',n:'Pont Neuf',d:'Vr · 15:00',id:'pontneuf'},
+  {lat:48.8554,lng:2.3310,c:'#2D6A4F',n:'Sainte-Chapelle',d:'Vr',id:'sainte-chapelle'},
+  {lat:48.8551,lng:2.3430,c:'#2D6A4F',n:'Philippe Conticini',d:'Vr of Za',id:'conticini'},
+  {lat:48.8584,lng:2.2945,c:'#C8872A',n:'Eiffeltoren',d:'Vr · 17:00',id:'eiffel'},
+  {lat:48.8534,lng:2.3325,c:'#2557A7',n:'Saint-Germain',d:'Vr · 18:30',id:'saintgermain'},
+  {lat:48.8529,lng:2.3467,c:'#2557A7',n:'Shakespeare & Co.',d:'Vr',id:'shakespeare'},
+  {lat:48.8462,lng:2.3372,c:'#2557A7',n:'Jardin du Luxembourg',d:'Vr / Zo',id:'luxembourg'},
+  {lat:48.8655,lng:2.3404,c:'#C0404A',n:'Bistrot Victoires',d:'Diner optie',id:'victoires'},
+  {lat:48.8667,lng:2.3466,c:'#C0404A',n:'Chez Georges',d:'Diner optie vr',id:'chezgeorges'},
+  {lat:48.8634,lng:2.3475,c:'#5B3A8A',n:'Cafe Oz',d:'Avond',id:'cafeoz'},
+  {lat:48.8606,lng:2.3530,c:'#2D6A4F',n:'Carre Pain de Mie',d:'Za ochtend',id:'carre'},
+  {lat:48.8613,lng:2.3535,c:'#2D6A4F',n:'Voyage Gourmand',d:'Za ochtend',id:'voyage'},
+  {lat:48.8608,lng:2.3528,c:'#2D6A4F',n:'Homer Lobster',d:'Za ochtend',id:'homer'},
+  {lat:48.8621,lng:2.3557,c:'#2D6A4F',n:'Chez Alain Miam Miam',d:'Za',id:'alain'},
+  {lat:48.8633,lng:2.3613,c:'#2D6A4F',n:'Marche des Enfants Rouges',d:'Za ochtend',id:'marchenfants'},
+  {lat:48.8601,lng:2.3547,c:'#2D6A4F',n:'Stussy Paris',d:'Za shop',id:'stussy'},
+  {lat:48.8596,lng:2.3583,c:'#2D6A4F',n:'Supreme Paris',d:'Za shop',id:'supreme'},
+  {lat:48.8682,lng:2.3448,c:'#C8872A',n:'La Taverne de Zhao',d:'Za lunch',id:'zhao'},
+  {lat:48.8643,lng:2.3362,c:'#C8872A',n:'Kodawari Tsukiji',d:'Za lunch',id:'kodawarit'},
+  {lat:48.8737,lng:2.3305,c:'#2557A7',n:'Galeries Lafayette Homme',d:'Za shop',id:'gl'},
+  {lat:48.8738,lng:2.2950,c:'#2557A7',n:'Arc de Triomphe',d:'Za must-do',id:'arc'},
+  {lat:48.8691,lng:2.3022,c:'#2557A7',n:'Kith Paris',d:'Za shop',id:'kith'},
+  {lat:48.8522,lng:2.3850,c:'#C0404A',n:'Bistrot Paul Bert',d:'Za diner',id:'paulbert'},
+  {lat:48.8256,lng:2.3603,c:'#C0404A',n:'Chinatown',d:'Za diner',id:'chinatown'},
+  {lat:48.8522,lng:2.3740,c:'#5B3A8A',n:'Club Pachamama',d:'Za uitgaan',id:'pachamama'},
+  {lat:48.8678,lng:2.3317,c:'#2557A7',n:'Immersion Vendome',d:'Zo brunch',id:'immersion'},
+  {lat:48.8867,lng:2.3343,c:'#2557A7',n:'Montmartre',d:'Zo',id:'montmartre'},
+  {lat:48.9031,lng:2.3300,c:'#2557A7',n:'Marche aux puces',d:'Zo',id:'saintouen'},
+  {lat:48.8555,lng:2.3664,c:'#2557A7',n:'Place des Vosges',d:'Zo optie',id:'vosges'},
+];
+
+let mapInit=false;
+
+function showScreen(id,btn){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  btn.classList.add('active');
+  if(id==='map'&&!mapInit) initMap();
+}
+
+function initMap(){
+  mapInit=true;
+  const map=L.map('map',{zoomControl:false}).setView([48.862,2.335],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap',maxZoom:19}).addTo(map);
+  function mkPin(c){
+    return L.divIcon({className:'',html:`<div style="width:13px;height:13px;border-radius:50%;background:${c};border:2.5px solid white;box-shadow:0 1px 5px rgba(0,0,0,0.3)"></div>`,iconSize:[13,13],iconAnchor:[6.5,6.5]});
+  }
+  MAP_SPOTS.forEach(s=>{
+    const m=L.marker([s.lat,s.lng],{icon:mkPin(s.c)}).addTo(map);
+    m.bindPopup(`<strong style="font-size:13px">${s.n}</strong>${s.d?`<br><span style="font-size:11px;color:#666">${s.d}</span>`:''}`);
+    if(s.id) m.on('click',()=>openModal(s.id));
+  });
+}
+
+function showDay(idx,pill){
+  document.querySelectorAll('.day-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.day-pill').forEach(p=>p.classList.remove('active'));
+  document.getElementById('day'+idx).classList.add('active');
+  pill.classList.add('active');
+}
+
+function toggleCluster(header){
+  header.closest('.cluster').classList.toggle('open');
+}
+
+function openModal(id){
+  const d=POPUP_DATA[id];
+  if(!d) return;
+  const badgesHTML=d.badges?d.badges.map(b=>`<span class="badge b-alt">${b}</span>`).join(''):'';
+  const tipsHTML=d.tips?d.tips.map(t=>`<div class="modal-tip">${t}</div>`).join(''):'';
+  document.getElementById('modalContent').innerHTML=`
+    <div class="modal-icon">${d.icon}</div>
+    <div class="modal-name">${d.name}</div>
+    <div class="modal-type">${d.type}</div>
+    ${badgesHTML?`<div class="modal-badges">${badgesHTML}</div>`:''}
+    <div class="modal-desc">${d.desc}</div>
+    ${d.addr?`<div class="modal-addr">&#128205; ${d.addr}</div>`:''}
+    ${tipsHTML?`<div class="modal-tips">${tipsHTML}</div>`:''}
+    ${d.gmaps?`<a class="maps-btn" href="${d.gmaps}" target="_blank">&#128205; Open in Google Maps</a>`:''}
+  `;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+
+function closeModalOutside(e){
+  if(e.target===document.getElementById('modalOverlay')) closeModal();
+}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.body.style.overflow='';
+}
+</script>
+</body>
+</html>
